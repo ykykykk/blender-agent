@@ -1,28 +1,29 @@
 ---
 name: build-random-ground-material
-description: 在 Blender 5.2 中用三到四套同类 PBR 贴图构建或检查随机地表混合材质，适用于土地、泥地、沙地、碎石地的大面积去重复与柔和分区；不用于精确手绘道路、硬边图案或高度定制的 hero asset。
+description: 在 Blender 5.2 中按模型 UV 网格随机选择多套同类 PBR 材质，用噪波软化不同材质的分块边界，并让每套贴图沿原 UV 连续采样和独立 Tiling；适用于土地、泥地、沙地、碎石地，不用于无 UV 模型或世界空间分区。
 ---
 
-# 随机土地混合材质
+# UV 分块随机地表材质
 
-在当前连接的 Blender 5.2 实例中构建并验证一个主材质和三个节点组：
+在当前连接的 Blender 5.2 实例中构建并验证一个主材质和两个节点组：
 
-- `RGM_CellSelector`：输出连续的区域选择值，以及格子随机数据。
-- `RGM_RandomUV`：输出成套 PBR 通道共用的采样坐标。
-- `RGM_BlendPBR`：用归一化权重混合四套 Base Color、Normal、Roughness 和 Height。
+- `RGM_UVCellSelector`：按模型 UV 网格随机选择材质，并输出带噪波软边的归一化 mask。
+- `RGM_SelectPBR`：用同一组 mask 混合成套 PBR 通道。
 
-目标是远看有自然大斑块、近看有贴图变化，同时没有明显棋盘格、硬切、固定平铺周期或 PBR 通道错位。
+分块只决定使用哪套材质，不得改变贴图 UV。相邻块选中同一材质时纹理必须连续；选中不同材质时，用可调噪波过渡消除笔直硬边。
 
 ## 执行边界
 
+- 默认通过已连接的 Blender MCP 检查、修改和验证当前实例；优先使用专用 MCP 工具，只有没有更窄的工具时才使用通用 Blender 代码执行。
+- Blender MCP 不可用时，先恢复连接或报告实时操作受阻；除非用户明确指定，不得静默改用文件脚本、UI 自动化、后台 Blender 或猜测的场景状态。
 - 先检查活动对象、已有材质、已加载图像、渲染引擎和可见结果；保留无关节点和设置。
 - 普通检查和编辑只在当前 Blender 实例内完成。除非用户明确要求持久交付物，否则不要保存 `.blend`，也不要创建外部或临时脚本。
-- 没有可用的 Blender 实例、贴图资源不完整，或无法观察材质结果时，不得声称材质已构建或质量达标。
-- 先做最小方案；只有实际观察到格边接缝时，才增加邻格采样混合或更复杂的 stochastic tiling。
+- 没有可用 UV、贴图资源不完整或无法观察结果时，不得声称材质已完成。
+- 不使用世界坐标、Generated、平面投影或三平面投影代替模型 UV，除非用户另行要求。
 
 ## 输入检查
 
-接受三或四套同类型贴图。每套优先包含：
+接受实际存在的多套同类型贴图。每套优先包含：
 
 - `<Set>_BaseColor`
 - `<Set>_Normal`
@@ -31,100 +32,71 @@ description: 在 Blender 5.2 中用三到四套同类 PBR 贴图构建或检查�
 
 确认各套分辨率和物理尺度接近、亮度差异不过大、可平铺，并且法线使用相同约定。Base Color 使用 `sRGB` 或当前 OCIO 配置中的颜色数据空间；Normal、Roughness、Height 使用 `Non-Color`。
 
-三套输入时不要伪造第四套。让 D 权重为零，或仅在节点接口必须保持四槽时显式复用最相近的一套并告知用户。
+节点组只建立当前实际套数需要的接口，不要预建空槽或伪造材质套装。
 
-## 1. 选择地面采样平面
+## 1. 使用模型 UV
 
-使用 `Geometry > Position` 取得世界空间位置。Blender 默认 Z 轴朝上，因此普通水平地面取 X/Y，并组合为 `(X, Y, 0)`。
-
-不要固定照搬 X/Z：只有地面确实位于 XZ 平面、Y 为高度轴时才取 X/Z。先根据对象朝向和表面法线选择实际地面平面。
-
-世界空间映射以场景单位工作，不要仅为了该映射擅自 Apply Scale。若改用 Object、Generated 或 UV 坐标，才单独检查缩放和映射尺度。
-
-## 2. 构建 `RGM_CellSelector`
-
-暴露这些输入：
-
-- `Position`
-- `Cell Size`，默认 6 m，建议 4–8 m
-- `Macro Noise Scale`，默认 0.06，建议 0.03–0.12
-
-输出：
-
-- `selector`，0–1 连续值
-- `cell_rand`，0–1 格子随机值
-- `cell_id`，格子编号向量
-- `macro_noise`，0–1 大尺度连续噪声
-
-核心节点逻辑：
+使用活动 UV Map 或用户指定的 UV Map。选择逻辑和贴图采样都从同一份原始 UV 开始，但走两条独立支路：
 
 ```text
-p = ground-plane(Position)
-cell_id = floor(p / Cell Size)
-cell_rand = WhiteNoise(cell_id)
-macro_noise = Noise2D(p, scale=Macro Noise Scale)
-selector = clamp(continuous_macro_field, 0, 1)
+model_uv -> cell selection
+model_uv -> per-set texture tiling -> PBR sampling
 ```
 
-`selector` 必须连续。不要把基于 `floor(cell)` 的 `cell_rand` 直接按 `0.7/0.3` 混入 selector；它会在每个格边跳变，低频 Noise 也不能消除这些方形硬边。需要更丰富的斑块时，混合第二个低频连续 Noise，或用连续距离场扭曲 macro noise。`cell_rand` 保留给随机 UV、种子或调试。
+不要 Apply Scale，也不要读取 `Geometry > Position` 来做分块。
 
-使用 Noise 节点的 `Scale` 输入或先缩放向量，二选一，不要重复缩放。
+## 2. 构建 `RGM_UVCellSelector`
 
-## 3. 构建 `RGM_RandomUV`
+输入：
 
-暴露：
+- `UV`
+- `Cell Size`：UV 空间块尺寸，默认 0.25
+- `Set Count`：实际材质套数
+- `Edge Blend`：边界过渡宽度，默认 0.12
+- `Edge Noise`：边界噪波扰动，默认 0.15
 
-- `Position`
-- `cell_id`
-- `Texture Tiling`，默认 1.0，建议 0.5–2.0
-- `Offset Strength`，默认 0.4，建议 0.2–0.6
-
-用不同种子的 White Noise 从 `cell_id` 生成旋转与二维偏移：
+先取得 UV 网格左下、右下、左上、右上四个格点，并让每个格点随机选择材质编号：
 
 ```text
-quarter_turn = floor(rot_rand * 4)
-angle = quarter_turn * pi / 2
-offset = (rand_x - 0.5, rand_y - 0.5) * Offset Strength
-sample_vector = rotate(p * Texture Tiling, Z, angle) + offset
+q = UV / Cell Size
+cell_id = floor(q)
+local = fract(q)
+index_corner = min(floor(WhiteNoise(corner_id) * Set Count), Set Count - 1)
 ```
 
-使用 `Vector Rotate`，每格只允许 0°、90°、180°、270°。同一套贴图的 Base Color、Normal、Roughness、Height 必须使用同一份 `sample_vector`。
-
-最小方案允许先用一份按格变换的 sample vector，但必须观察格边。若出现坐标跳变接缝，优先在 `RGM_RandomUV` 内混合相邻格子的变换后采样；若当前成本不允许，则关闭按格旋转或偏移并明确报告限制，不能把接缝留在“完成”结果中。
-
-## 4. 采样 PBR 贴图
-
-把 Image Texture 节点放在主材质中，节点组只负责坐标与混合。这样替换图像时不需要重建节点组接口。
-
-每套贴图的四个通道共享该套的采样坐标。四套贴图应使用一致的投影、插值和扩展方式。不要只随机 Base Color，而让 Normal 或 Roughness 固定使用 A。
-
-## 5. 构建 `RGM_BlendPBR`
-
-输入 `selector`、`Blend Width` 和 A/B/C/D 四套已采样的 PBR 通道。默认 `Blend Width = 0.10`；0.08–0.18 可调，超过约 0.12 时要特别检查是否出现大面积发糊。
-
-在 0.25、0.50、0.75 三个阈值建立相同宽度的 Smoothstep：
+用连续 Noise 扰动 X/Y 过渡位置，再计算 Smoothstep 权重：
 
 ```text
-g1 = smoothstep(0.25 - b, 0.25 + b, selector)
-g2 = smoothstep(0.50 - b, 0.50 + b, selector)
-g3 = smoothstep(0.75 - b, 0.75 + b, selector)
-
-maskA = 1 - g1
-maskB = g1 - g2
-maskC = g2 - g3
-maskD = g3
+wx = smoothstep(0.5 - Edge Blend, 0.5 + Edge Blend, local.x + noise_x * Edge Noise)
+wy = smoothstep(0.5 - Edge Blend, 0.5 + Edge Blend, local.y + noise_y * Edge Noise)
+mask_i = bilerp(compare(index_00, i), compare(index_10, i),
+                compare(index_01, i), compare(index_11, i), wx, wy)
 ```
 
-这四个 mask 非负且总和为 1，大部分位置只属于一套，阈值附近才柔和过渡。用它们分别混合：
+所有 `mask_i` 必须非负且总和为 1。同材质相邻时，其四角 one-hot 值相同，跨 cell 边界仍保持连续。`floor`、随机编号和 mask 只能用于材质选择，绝不能进入任何 Image Texture 的 Vector 输入。
 
-- Base Color：颜色加权混合。
-- Roughness：标量加权混合。
-- Height：标量加权混合。
-- Normal：最小方案先混合四张切线空间法线颜色，再接一个 `Normal Map`；四张图必须使用相同法线约定。
+## 3. 每套贴图独立 Tiling
 
-输出 `Base Color`、`Normal`、`Roughness`、`Height`。
+每套材质暴露自己的 Tiling，并让该套所有 PBR 通道共享：
 
-## 6. 组装主材质
+```text
+sample_uv_A = model_uv * Tiling A
+sample_uv_B = model_uv * Tiling B
+sample_uv_C = model_uv * Tiling C
+...
+```
+
+Image Texture 使用 `Repeat`。不要按块旋转、偏移、缩放或替换 UV；不要让 `cell_id`、`cell_rand` 或 `set_index` 连接到贴图坐标。
+
+实际增加一套材质时，只增加该套的 Tiling、PBR Image Texture 和选择 mask；不要复制 UV 分块逻辑。
+
+## 4. 构建 `RGM_SelectPBR`
+
+输入 `RGM_UVCellSelector` 输出的 A…N mask 和实际存在的 A…N 套 PBR 通道。用相同 mask 加权混合 Base Color、Normal、Roughness 和 Height。Normal 最小方案先混合切线空间法线颜色，再接一个 `Normal Map`。
+
+以后真的增加材质时再扩展输入束和 mask，不预建空槽。
+
+## 5. 组装主材质
 
 连接到 `Principled BSDF`：
 
@@ -139,10 +111,8 @@ maskD = g3
 
 在交付前完成最小可观察检查：
 
-1. 三个节点组存在，五个主参数可调：Cell Size、Macro Noise Scale、Texture Tiling、Blend Width、Offset Strength。
-2. 单独预览 selector 和四个 mask；没有网格硬边，mask 总和保持 1。
-3. 分别临时增强 A/B/C/D 的颜色或粗糙度，确认四个 PBR 通道成套切换。
-4. 从远景和近景观察：没有明显棋盘格、固定周期、随机 UV 格边接缝或大面积发糊。
-5. 改动至少两个主参数，确认节点结果真实响应，而不是仅存在未连接的接口。
-
-报告实际检查过的对象、材质、输入贴图套数、使用的地面平面、可见结果与任何尚未验证的位移或保存状态。
+1. `RGM_UVCellSelector` 和 `RGM_SelectPBR` 存在；主材质使用活动 UV Map，不使用世界位置分块。
+2. 临时给各套 Base Color 设置明显不同的颜色，确认 UV 网格块随机选择材质、不同材质边界有噪波软过渡且 mask 总和为 1。
+3. 临时把 `Set Count` 设为 1，并明显调节该套 Tiling；整件模型的纹理必须连续，不得出现 cell 边缘。
+4. 恢复真实套数，分别改变 `Edge Blend`、`Edge Noise` 和至少两套 Tiling，确认它们只影响预期分支。
+5. 从模型多个方向观察，确认立体表面遵循模型 UV；报告 UV Map、Cell Size、材质套数、各套 Tiling、缺失通道和未保存状态。
