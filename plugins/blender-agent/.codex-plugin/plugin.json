@@ -1,0 +1,27 @@
+{
+  "name": "blender-agent",
+  "version": "0.1.0",
+  "description": "Live Blender material and scene workflows with visible-result validation.",
+  "author": {
+    "name": "Local 3D workflow team"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Blender Agent",
+    "shortDescription": "Build and validate reusable Blender scene workflows.",
+    "longDescription": "Inspect, edit, and validate live Blender scenes, beginning with a reusable random ground material that blends coordinated PBR texture sets without obvious hard region boundaries.",
+    "developerName": "Local 3D workflow team",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Write",
+      "Review"
+    ],
+    "defaultPrompt": [
+      "Build a random ground material from these PBR texture sets.",
+      "Inspect this ground material for tiling, seams, and mismatched PBR channels.",
+      "Tune the random ground material for larger natural regions."
+    ]
+  }
+}
+

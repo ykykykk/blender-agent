@@ -1,0 +1,21 @@
+{
+  "name": "blender-agent-local",
+  "interface": {
+    "displayName": "Blender Agent Local"
+  },
+  "plugins": [
+    {
+      "name": "blender-agent",
+      "source": {
+        "source": "local",
+        "path": "./plugins/blender-agent"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
+
