@@ -1,14 +1,14 @@
 {
   "name": "blender-agent-local",
   "interface": {
-    "displayName": "Blender Agent Local"
+    "displayName": "Blender Local"
   },
   "plugins": [
     {
-      "name": "blender-agent",
+      "name": "blender",
       "source": {
         "source": "local",
-        "path": "./plugins/blender-agent"
+        "path": "./plugins/blender"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -18,4 +18,3 @@
     }
   ]
 }
-

@@ -1,0 +1,1 @@
+blender --factory-startup --background "D:\Resources\Projects\3D\VR_Space\ProjectFiles\Empty_Project.blend"       --enable-autoexec     --python    "D:\Resources\ProductionResources\Blender_Script\Animation_Denoise.py"

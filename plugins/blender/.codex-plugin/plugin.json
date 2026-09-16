@@ -1,0 +1,26 @@
+{
+  "name": "blender",
+  "version": "0.1.0+codex.20260911102116",
+  "description": "MCP-first live Blender workflows with a searchable user script library for animation, materials, UVs, rendering and import/export.",
+  "author": {
+    "name": "Local 3D workflow team"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Blender",
+    "shortDescription": "Blender \u573a\u666f\u64cd\u4f5c\u3001\u968f\u673a\u5730\u9762\u6750\u8d28\u4e0e\u811a\u672c\u529f\u80fd\u68c0\u7d22\u3002",
+    "longDescription": "Use Blender MCP to inspect and edit live scenes, then leave screenshots, rendering, testing, and visual acceptance to the user unless comprehensive checking is explicitly requested.",
+    "developerName": "Local 3D workflow team",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Write",
+      "Review"
+    ],
+    "defaultPrompt": [
+      "Build a random ground material from these PBR texture sets.",
+      "Inspect this ground material for tiling, seams, and mismatched PBR channels.",
+      "Tune the random ground material for larger natural regions."
+    ]
+  }
+}
