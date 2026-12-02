@@ -1,46 +1,39 @@
 ---
 name: manage-blender-scene
-description: Inspect and edit the connected Blender scene through Blender MCP. Use for Blender modeling, objects, geometry, materials, nodes, UVs, lighting, animation, scene organization, exports, and Blender troubleshooting; do not use for maintaining this plugin's source code.
+description: Inspect and edit the connected Blender scene, including modeling, nodes, materials, animation and export.
 ---
 
-# Manage Blender scenes
+# Blender
 
-Use the connected user-visible Blender instance as the working target. This is the
-common Blender operating entrypoint; load specialized procedures only when needed.
+Work in the intended live Blender instance. Use structured tools or Blender Python,
+whichever fits the task. Inspect enough state to identify the target and preserve
+unrelated datablocks. Keep editable in-app code in an unsaved Text datablock;
+save a `.blend` or external helper when requested as part of the deliverable.
 
-## Live-session rules
+With the multi-instance MCP, list instances and select an unambiguous target before
+commands. Respect manual reservations and other clients' claims. Release a claim
+when finished, including read-only tasks. Refresh targets if the file/session changes.
+Use current node/socket schemas where names or types are uncertain. Do not bypass
+read-only library restrictions. Transactional patches, when used, require valid
+revisions and validation before apply.
 
-- Use the connected Blender MCP for the smallest scene inspection and edit required
-  by the task. Prefer dedicated tools; use generic Blender code execution only when
-  no narrower tool fits.
-- If MCP is unavailable, reconnect it or report the blocked operation. Do not silently
-  fall back to filesystem scripts, GUI automation, background Blender, or guessed state
-  unless the user explicitly requests that route.
-- Inspect only the objects, materials, images, UVs, or other live data needed to identify
-  and edit the target. Do not inspect viewport/rendered results by default.
-- Run ordinary inspection, experiments and edits in the live instance. Put editable code
-  in a Blender Text datablock. When a script is reusable, also maintain its authoritative
-  copy in the matching plugin Skill's `scripts/` directory; do not create duplicate
-  project-local helper copies. Do not save `.blend` unless the user requests it.
-- Preserve unrelated nodes, materials, images, transforms and authored settings.
-- After the requested edit, stop without screenshots, renders, temporary visual tests,
-  node-by-node read-back or visual acceptance. If checking is explicitly requested,
-  perform the relevant comprehensive MCP and visual checks. Otherwise perform at most
-  a smallest key-object/save/error-directed check required to catch an obvious failure
-  or prevent concrete data-loss/security risk, and report unperformed checking honestly.
+Make node graphs readable with meaningful grouping and spacing. Choose layout to
+suit the graph; fixed frame counts and geometric rules are unnecessary. Check live
+or visual results when needed to establish the requested outcome (`get_viewport_screenshot`
+for 3D views; `get_node_editor_screenshot` in v1.20.0+ for framed node trees/nodes).
 
-## Specialized route
+## Thin MCP profile (v1.20.0)
 
-- For existing user scripts, animation/bone utilities, UV/normal cleanup, batch
-  rendering, import/export or PostShot capture, consult
-  [use-script-library](../use-script-library/SKILL.md) and its function catalog
-  before rewriting a matching utility. Read only the matching script.
-- For model-UV cell selection and noise-blended ground PBR sets, read
-  [build-random-ground-material](../build-random-ground-material/SKILL.md), then use its
-  bundled script and authored defaults. Preserve continuous, independently tiled UV
-  sampling for each texture set.
-- For other Blender tasks, apply the live-session rules directly. Do not load the
-  ground-material script or impose its UV/material assumptions on unrelated work.
+`blender` runs with `BLENDER_MCP_TOOL_PROFILE=thin` (**18 curated tools**):
+- **Instances**: `list_blender_instances`, `claim_blender_instance`, `get_active_blender_instance`, `release_blender_instance` (abandoned registrations expire after 6h in v1.20.0)
+- **Inspect & verify**: `get_scene_info`, `get_object_info`, `inspect_evaluated_mesh`, `get_runtime_automation_context`, `get_viewport_screenshot`, `get_node_editor_screenshot`
+- **Execute**: `execute_blender_code` (use `bpy` batches + `transaction=True` rather than per-step wrappers)
+- **Node graphs**: `get_node_editor_context`, `list_node_trees`, `query_node_graph`, `get_node_type_schema`, `validate_node_tree_patch`, `apply_node_tree_patch`, `modify_verify_save`
 
-Blender and the existing Blender MCP installation remain native dependencies. Plugin
-installation does not start Blender, enable its bridge, or grant permission to save scenes.
+Set `BLENDER_MCP_TOOL_PROFILE=full` (or `BLENDER_MCP_EXTRA_TOOLS=tool1,tool2`) in
+`mcp_config.json` when external asset providers (PolyHaven/Sketchfab/Rodin/Hunyuan),
+doc lookups, or dependency-relink tools are needed.
+
+Useful resources, loaded when relevant:
+- [Existing script library](../use-script-library/SKILL.md): animation, UV, import/export and capture utilities.
+- [Ground PBR material](../build-random-ground-material/SKILL.md): UV-cell texture mixing and its tested script.
